@@ -1,4 +1,9 @@
-import type { ApiErrorBody, ProjectsResponse } from "./types";
+import type {
+  ApiErrorBody,
+  ProjectsResponse,
+  StatusAction,
+  StatusChangeResponse,
+} from "./types";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -38,4 +43,17 @@ export async function fetchProjects(signal?: AbortSignal): Promise<ProjectsRespo
   });
   if (!res.ok) throw await toApiError(res);
   return (await res.json()) as ProjectsResponse;
+}
+
+/** POST /api/projects/:name/complete|resume. Idempotent; resolves with the project's new state. */
+export async function setProjectStatus(
+  name: string,
+  action: StatusAction,
+): Promise<StatusChangeResponse> {
+  const res = await fetch(`/api/projects/${encodeURIComponent(name)}/${action}`, {
+    method: "POST",
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) throw await toApiError(res);
+  return (await res.json()) as StatusChangeResponse;
 }
