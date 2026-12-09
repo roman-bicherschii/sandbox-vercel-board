@@ -27,6 +27,26 @@ export interface BoardPort {
   listChannels(): Promise<string[]>;
   /** Every thread in one channel. */
   listThreads(channel: string): Promise<ThreadInfo[]>;
+  /**
+   * Posts a root in `channel`, idempotent on `key` (the same key answers the post that landed).
+   * Answers the new root's ID.
+   */
+  postRoot(channel: string, input: { text: string; labels: Record<string, string>; key: string }): Promise<string>;
+  /**
+   * Sets one label on a message, only if it now has the value `expected` (null: unset).
+   * Throws LabelConflictError when it doesn't.
+   */
+  setLabelIf(id: string, key: string, value: string, expected: string | null): Promise<void>;
+  /** Replies in a thread. */
+  reply(id: string, text: string): Promise<void>;
+}
+
+/** A conditional label write lost: the label was not what the caller expected. */
+export class LabelConflictError extends Error {
+  constructor(cause?: unknown) {
+    super("label conflict", { cause });
+    this.name = "LabelConflictError";
+  }
 }
 
 /** The board failed or could not be reached. */
@@ -43,7 +63,10 @@ async function guard<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (error) {
-    if (error instanceof BoardError) throw new BoardUnavailableError(error);
+    if (error instanceof BoardError) {
+      if (error.code === "label_conflict") throw new LabelConflictError(error);
+      throw new BoardUnavailableError(error);
+    }
     throw error;
   }
 }
@@ -85,6 +108,16 @@ export function createBoardPort(given?: Handle): BoardPort {
           if (!page.older) return out;
           before = page.older;
         }
+      }),
+    postRoot: (channel, { text, labels, key }) =>
+      guard(async () => String((await h().post(channel, { text, labels, id: key })).id)),
+    setLabelIf: (id, key, value, expected) =>
+      guard(async () => {
+        await h().label(id, { set: { [key]: value }, if: { [key]: expected } });
+      }),
+    reply: (id, text) =>
+      guard(async () => {
+        await h().reply(id, text);
       }),
   };
 }

@@ -135,11 +135,9 @@ describe("GET /api/projects", () => {
   });
 
   it("answers 502 board_unavailable when the board fails", async () => {
-    const failing: BoardPort = {
-      listChannels: async () => {
-        throw new BoardUnavailableError(new Error("ECONNREFUSED"));
-      },
-      listThreads: async () => [],
+    const failing = new FakeBoard();
+    failing.listChannels = async () => {
+      throw new BoardUnavailableError(new Error("ECONNREFUSED"));
     };
     const { status, body } = await get(failing);
     expect(status).toBe(502);
@@ -147,11 +145,9 @@ describe("GET /api/projects", () => {
   });
 
   it("answers 500 internal on an unexpected error, without leaking it", async () => {
-    const failing: BoardPort = {
-      listChannels: async () => {
-        throw new Error("secret-token-123");
-      },
-      listThreads: async () => [],
+    const failing = new FakeBoard();
+    failing.listChannels = async () => {
+      throw new Error("secret-token-123");
     };
     const res = await createApp({ board: failing }).request("/api/projects");
     expect(res.status).toBe(500);
