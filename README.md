@@ -29,3 +29,8 @@ npm run dev -w api     # API on :3001
 npm run dev -w web     # web app on http://localhost:5173, proxies /api to :3001
 API_URL=http://localhost:4000 npm run dev -w web   # proxy /api somewhere else
 ```
+
+## Test board seed
+
+See [`scripts/README.md`](scripts/README.md): `node scripts/seed-board.ts` fills a separate local board
+(`vb serve --port 4200 --dir .board-seed`) with `project_*` fixtures. Test plan: [`docs/test-plan.md`](docs/test-plan.md).
