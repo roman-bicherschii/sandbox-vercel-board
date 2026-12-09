@@ -8,8 +8,8 @@
 // - It never reads BOARD_URL (that's usually the team's own coordination board). The target is
 //   --url, or SEED_BOARD_URL, or http://127.0.0.1:4200/api/board.
 // - The URL must be loopback (127.0.0.1, localhost, ::1). Anything else exits 2 before any request.
-// - It refuses a board holding any channel it doesn't seed (e.g. `team`) unless
-//   --allow-shared-board is passed, so it can't pollute a board people work on.
+// - It refuses (exit 3) any board with a `team` or `requests` channel, and any board holding a
+//   channel it doesn't seed, so it can't pollute a board people work on. There is no override.
 // - Idempotent: re-running converges to the same state (posts and plans use idempotency ids,
 //   labels are re-set, tasks are driven to their target state only when they aren't there).
 //
@@ -34,6 +34,8 @@ type SeedProject = {
 
 const DEFAULT_URL = "http://127.0.0.1:4200/api/board";
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+/** Channels that mark a board people coordinate on: never seed one that has them. */
+const COORDINATION_CHANNELS = new Set(["team", "requests"]);
 const SEED = "seed-v1"; // bump to re-seed a board from scratch under new ids
 const CLAIM_LEASE_S = 3600; // the local board's max: a `claimed` task returns to ready after this
 
@@ -59,7 +61,6 @@ export const PROJECTS: SeedProject[] = [
     note: "very long name (208-char channel)",
     tasks: [{ key: "t1", target: "failed" }],
   },
-  { channel: "project_nested/child", note: "a '/' in the channel path: name 'nested/child'", plainThreads: 1 },
   {
     channel: "project_done",
     note: "about thread status=completed, all tasks completed",
@@ -92,18 +93,18 @@ export const PROJECTS: SeedProject[] = [
   { channel: "projects", note: "NOT a project: no underscore", plainThreads: 1, tasks: [{ key: "t1", target: "ready" }] },
   { channel: "project", note: "NOT a project: no underscore", plainThreads: 1 },
   { channel: "xproject_y", note: "NOT a project: prefix not at start", plainThreads: 1 },
+  { channel: "project_nested/child", note: "NOT a project: nested channel (contract v1.1)", plainThreads: 1 },
 ];
 
 function parseArgs(argv: string[]) {
-  const out = { url: process.env.SEED_BOARD_URL || DEFAULT_URL, allowShared: false, dryRun: false };
+  const out = { url: process.env.SEED_BOARD_URL || DEFAULT_URL, dryRun: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--url") out.url = argv[++i] ?? "";
     else if (a.startsWith("--url=")) out.url = a.slice(6);
-    else if (a === "--allow-shared-board") out.allowShared = true;
     else if (a === "--dry-run") out.dryRun = true;
     else if (a === "-h" || a === "--help") {
-      console.log("usage: node scripts/seed-board.ts [--url <loopback board url>] [--allow-shared-board] [--dry-run]");
+      console.log("usage: node scripts/seed-board.ts [--url <loopback board url>] [--dry-run]");
       process.exit(0);
     } else {
       console.error(`unknown argument: ${a}`);
@@ -125,6 +126,9 @@ export function assertLocalUrl(raw: string): URL {
     throw new Error(`refusing non-local board ${url.origin}: the seed script only writes to 127.0.0.1/localhost/::1`);
   }
   if (url.username || url.password) throw new Error("refusing a URL with credentials in it");
+  // vb serve listens on 127.0.0.1 and its discovery redirects `localhost` there: use it directly,
+  // so the board checks below run against the board itself.
+  if (url.hostname === "localhost") url.hostname = "127.0.0.1";
   return url;
 }
 
@@ -156,11 +160,18 @@ async function main() {
     if (!page.next) break;
     after = page.cursor;
   }
-  if (foreign.length && !args.allowShared) {
+  const coordination = foreign.filter((c) => COORDINATION_CHANNELS.has(c));
+  if (coordination.length) {
+    console.error(
+      `seed-board: ${url.origin} is a coordination board (it has ${coordination.join(", ")}). Refusing to seed it.\n` +
+        "  Start a separate board: vb serve --port 4200 --dir .board-seed",
+    );
+    process.exit(3);
+  }
+  if (foreign.length) {
     console.error(
       `seed-board: ${url.origin} has channels the seed doesn't own (${foreign.slice(0, 5).join(", ")}${foreign.length > 5 ? ", ..." : ""}).\n` +
-        "  This looks like a board people use. Start a separate one (vb serve --port 4200 --dir .board-seed)\n" +
-        "  or pass --allow-shared-board if you really mean it.",
+        "  Seed only a board of its own: vb serve --port 4200 --dir .board-seed (wipe that dir to start over).",
     );
     process.exit(3);
   }

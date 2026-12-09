@@ -22,8 +22,9 @@ It deliberately ignores `BOARD_URL`: on this team that points at the coordinatio
 
 **Safety.**
 - Refuses (exit 2) any URL whose host isn't `127.0.0.1`, `localhost` or `::1`, before any request.
-- Refuses (exit 3) a board that has channels the seed doesn't create (`team`, …), i.e. a board people
-  use. `--allow-shared-board` overrides; don't use it on the team board.
+- Refuses (exit 3) a board with a `team` or `requests` channel (a coordination board), and any board
+  that has channels the seed doesn't create. There is **no override**: seed only a board of its own.
+- `localhost` is treated as `127.0.0.1`, where `vb serve` listens.
 - Drops `BOARD_TOKEN` / `VERCEL_AUTH_TOKEN` from its environment, so only the local board's own
   token file is used.
 
@@ -38,7 +39,7 @@ until the next run claims it again.
 
 ### Fixtures
 
-Writes as profile `seed`. Task counts are per channel.
+Writes as profile `seed`. Task counts are per channel. 12 projects (contract v1.1).
 
 | Channel | Project name | What's in it | Expected |
 | --- | --- | --- | --- |
@@ -49,13 +50,13 @@ Writes as profile `seed`. Task counts are per channel.
 | `project_with-dash` | `with-dash` | 1 completed | |
 | `project_9` | `9` | 1 blocked | |
 | `project_xxx…` (200 `x`) | 200-char name | 1 failed | |
-| `project_nested/child` | `nested/child` | 1 plain thread | see test plan C2 |
 | `project_done` | `done` | about `status=completed`, 2 completed | completed |
 | `project_resumed` | `resumed` | about `status=active` + 2 log replies, 1 ready | active |
 | `project_about_nostatus` | `about_nostatus` | about thread, no `status` | active |
 | `project_two_abouts` | `two_abouts` | about `completed` (oldest), about `active` | completed |
 | `project_many` | `many` | about `completed`, then 60 tasks: 50 completed, 10 ready | completed; about is past the first page of 50 threads |
 | `project_` | — | 1 ready, 1 plain thread | **not a project** |
+| `project_nested/child` | — | 1 plain thread | **not a project** (nested, contract v1.1) |
 | `projects`, `project`, `xproject_y` | — | plain threads (`projects` has a task) | **not projects** |
 
 Non-ASCII and uppercase names can't be seeded: board channel segments are `[a-z0-9][a-z0-9_-]*`.

@@ -9,6 +9,6 @@
     "seed": "node seed-board.ts"
   },
   "dependencies": {
-    "@vercel/board": "0.71.0"
+    "@vercel/board": "0.71.1"
   }
 }
