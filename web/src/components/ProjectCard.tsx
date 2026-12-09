@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Project } from "../api/types";
-import { formatUpdatedAt } from "../format";
+import { formatTimestamp, NO_DATE } from "../format";
 
 type Props = {
   project: Project;
@@ -28,7 +28,9 @@ export function ProjectCard({ project, onToggleStatus }: Props) {
 
   return (
     <li className="card" aria-label={project.name}>
-      <h3 className="card-title">{project.name}</h3>
+      <h3 className="card-title" title={project.name}>
+        {project.name}
+      </h3>
       <dl className="counts">
         <div>
           <dt>Open</dt>
@@ -52,25 +54,30 @@ export function ProjectCard({ project, onToggleStatus }: Props) {
         </div>
       </dl>
       <p className="updated">
-        {project.updatedAt ? (
-          <>
-            Last update{" "}
-            <time dateTime={project.updatedAt}>{formatUpdatedAt(project.updatedAt)}</time>
-          </>
-        ) : (
-          formatUpdatedAt(null)
-        )}
+        Last update <Timestamp iso={project.updatedAt} />
+      </p>
+      <p className="updated">
+        Status changed <Timestamp iso={project.statusChangedAt} />
       </p>
       <div className="card-actions">
         <button type="button" onClick={handleClick} disabled={pending} aria-busy={pending}>
           {isActive ? "Mark complete" : "Resume"}
         </button>
         {error && (
-          <p role="alert" className="inline-error">
-            {error}
-          </p>
+          <div role="alert" className="inline-error">
+            <span>{error}</span>{" "}
+            <button type="button" className="link-button" onClick={handleClick} disabled={pending}>
+              Retry
+            </button>
+          </div>
         )}
       </div>
     </li>
   );
+}
+
+function Timestamp({ iso }: { iso: string | null }) {
+  const text = formatTimestamp(iso);
+  if (!iso || text === NO_DATE) return <span>{text}</span>;
+  return <time dateTime={iso}>{text}</time>;
 }
