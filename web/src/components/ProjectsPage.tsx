@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, fetchProjects } from "../api/client";
+import { ApiError, fetchProjects, setProjectStatus } from "../api/client";
 import type { Project } from "../api/types";
 import { ProjectSection } from "./ProjectSection";
 
@@ -31,6 +31,26 @@ export function ProjectsPage() {
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
+  // On success the API returns the project's new state; replacing it moves the card
+  // to the other section. On failure the error propagates to the card, which stays put.
+  const toggleStatus = useCallback(async (project: Project) => {
+    const action = project.status === "active" ? "complete" : "resume";
+    let updated: Project;
+    try {
+      ({ project: updated } = await setProjectStatus(project.name, action));
+    } catch (err) {
+      throw new Error(errorMessage(err));
+    }
+    setState((prev) =>
+      prev.kind === "loaded"
+        ? {
+            kind: "loaded",
+            projects: prev.projects.map((p) => (p.channel === updated.channel ? updated : p)),
+          }
+        : prev,
+    );
+  }, []);
+
   return (
     <main className="page">
       <h1>Projects</h1>
@@ -56,11 +76,13 @@ export function ProjectsPage() {
             title="Active"
             projects={state.projects.filter((p) => p.status === "active")}
             emptyText="No active projects."
+            onToggleStatus={toggleStatus}
           />
           <ProjectSection
             title="Completed"
             projects={state.projects.filter((p) => p.status === "completed")}
             emptyText="No completed projects."
+            onToggleStatus={toggleStatus}
           />
         </>
       )}

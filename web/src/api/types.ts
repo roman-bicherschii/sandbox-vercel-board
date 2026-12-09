@@ -26,3 +26,7 @@ export type Project = {
 export type ProjectsResponse = { projects: Project[] };
 
 export type ApiErrorBody = { error: { code: string; message: string } };
+
+export type StatusAction = "complete" | "resume";
+
+export type StatusChangeResponse = { changed: boolean; project: Project };

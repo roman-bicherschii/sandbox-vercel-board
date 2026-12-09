@@ -2,9 +2,14 @@ import { useId } from "react";
 import type { Project } from "../api/types";
 import { ProjectCard } from "./ProjectCard";
 
-type Props = { title: string; projects: Project[]; emptyText: string };
+type Props = {
+  title: string;
+  projects: Project[];
+  emptyText: string;
+  onToggleStatus: (project: Project) => Promise<void>;
+};
 
-export function ProjectSection({ title, projects, emptyText }: Props) {
+export function ProjectSection({ title, projects, emptyText, onToggleStatus }: Props) {
   const headingId = useId();
   return (
     <section className="section" aria-labelledby={headingId}>
@@ -16,7 +21,7 @@ export function ProjectSection({ title, projects, emptyText }: Props) {
       ) : (
         <ul className="cards">
           {projects.map((p) => (
-            <ProjectCard key={p.channel} project={p} />
+            <ProjectCard key={p.channel} project={p} onToggleStatus={onToggleStatus} />
           ))}
         </ul>
       )}
