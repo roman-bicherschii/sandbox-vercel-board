@@ -7,9 +7,19 @@ type Props = {
   projects: Project[];
   emptyText: string;
   onToggleStatus: (project: Project) => Promise<void>;
+  /** Channel of the card whose action button should take focus once it mounts. */
+  focusChannel?: string | null;
+  onFocused?: () => void;
 };
 
-export function ProjectSection({ title, projects, emptyText, onToggleStatus }: Props) {
+export function ProjectSection({
+  title,
+  projects,
+  emptyText,
+  onToggleStatus,
+  focusChannel = null,
+  onFocused,
+}: Props) {
   const headingId = useId();
   return (
     <section className="section" aria-labelledby={headingId}>
@@ -21,7 +31,13 @@ export function ProjectSection({ title, projects, emptyText, onToggleStatus }: P
       ) : (
         <ul className="cards">
           {projects.map((p) => (
-            <ProjectCard key={p.channel} project={p} onToggleStatus={onToggleStatus} />
+            <ProjectCard
+              key={p.channel}
+              project={p}
+              onToggleStatus={onToggleStatus}
+              focusAction={p.channel === focusChannel}
+              onFocused={onFocused}
+            />
           ))}
         </ul>
       )}

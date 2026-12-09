@@ -102,9 +102,17 @@ describe("ProjectsPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not reach the API. Try again.");
   });
 
-  it("falls back to a status message when the error body is not JSON", async () => {
-    mockFetch(new Response("Bad Gateway", { status: 502 }));
+  it("says the API is unreachable when a 5xx has no JSON error body", async () => {
+    mockFetch(new Response("Bad Gateway", { status: 502, headers: { "Content-Type": "text/plain" } }));
     render(<ProjectsPage />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Request failed (502).");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not reach the API (502). Try again.",
+    );
+  });
+
+  it("keeps a generic message for a non-JSON 4xx", async () => {
+    mockFetch(new Response("<html>nope</html>", { status: 404, headers: { "Content-Type": "text/html" } }));
+    render(<ProjectsPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Request failed (404).");
   });
 });
