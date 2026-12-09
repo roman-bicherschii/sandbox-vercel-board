@@ -1,7 +1,15 @@
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { BoardUnavailableError, createBoardPort, type BoardPort } from "./board-port.js";
-import { listProjects } from "./projects.js";
+import {
+  listProjects,
+  ProjectNotFoundError,
+  setProjectStatus,
+  StatusConflictError,
+  type ProjectStatus,
+} from "./projects.js";
+
+const ACTIONS: Record<string, ProjectStatus> = { complete: "completed", resume: "active" };
 
 export interface AppDeps {
   /** Board access; created lazily from the environment when omitted. */
@@ -25,9 +33,26 @@ export function createApp(deps: AppDeps = {}) {
     return c.json({ projects });
   });
 
+  app.post("/api/projects/:name/:action{complete|resume}", async (c) => {
+    const target = ACTIONS[c.req.param("action")]!;
+    const result = await setProjectStatus(boardPort(), c.req.param("name"), target);
+    return c.json(result);
+  });
+
+  // An empty name (`/api/projects//complete`) is an unknown project, not an unknown route.
+  app.post("/api/projects//:action{complete|resume}", (c) =>
+    c.json(errorBody("project_not_found", 'No project named "".'), 404),
+  );
+
   app.notFound((c) => c.json(errorBody("not_found", "Not found."), 404));
 
   app.onError((err, c) => {
+    if (err instanceof ProjectNotFoundError) {
+      return c.json(errorBody("project_not_found", err.message), 404);
+    }
+    if (err instanceof StatusConflictError) {
+      return c.json(errorBody("status_conflict", err.message), 409);
+    }
     if (err instanceof BoardUnavailableError) {
       console.error("board unavailable:", err.cause);
       return c.json(errorBody("board_unavailable", "Could not read the board. Try again."), 502);

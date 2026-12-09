@@ -12,12 +12,15 @@ The API talks to the board server-side; board credentials (`BOARD_URL`, `BOARD_T
 
 - A project is any board channel whose full name starts with `project_`.
 - Its **name** is the rest of the channel name: `project_alpha` → `alpha`,
-  `project_a_b` → `a_b`, `project_café` → `café`. Case-sensitive, kept exactly as on the board.
+  `project_a_b` → `a_b`, `project_x/y` → `x/y`. Kept exactly as on the board.
+- The board itself only allows channel paths of lowercase letters, digits, `_`, `-` and `/`
+  (it refuses `project_café`, `project_A`, `project_a.b` with `invalid channel path`), so names
+  are limited to those characters. The API doesn't rely on that: any name is matched exactly.
 - The channel `project_` (empty name) is **not** a project: it has no name to address. It is
-  left out of the list.
+  left out of the list, and complete/resume on it is 404 `project_not_found` (confirmed by lead).
 - Channels that don't start with `project_` (`team`, `projects`, `Project_x`) are ignored.
 - In URLs, `:name` is the name percent-encoded with `encodeURIComponent`
-  (`café` → `caf%C3%A9`, `a/b` → `a%2Fb`).
+  (`x/y` → `x%2Fy`; a name the board can't hold, such as `caf%C3%A9`, is a 404).
 
 ### Status marker (stored on the board)
 
@@ -27,7 +30,7 @@ The API talks to the board server-side; board credentials (`BOARD_URL`, `BOARD_T
 - Status lives in the about thread root's label `status`, value `active` or `completed`.
 - No about thread, or no `status` label on it → the project is `active` (the default).
 - The about thread is created on the first complete/resume that needs it, posted with the
-  idempotency id `project-about`, so two concurrent first writes from the API create one thread.
+  idempotency id `project-about:<channel>` (e.g. `project-about:project_alpha`), so two concurrent first writes from the API create one thread.
   If several `kind=about` roots exist anyway, the **oldest** one (lowest message id) is the marker.
 - Writes are conditional: the API sets `status` with `if: { status: <value it read> }` (or
   `if: { status: null }` when unset). On a conflict it re-reads and decides again (see below).
