@@ -98,13 +98,31 @@ describe("complete/resume errors and edge cases", () => {
     expect(body.error.code).toBe("project_not_found");
   });
 
-  it("decodes percent-encoded names (unicode, underscores, slashes)", async () => {
-    const board = new FakeBoard({ "project_café": [], project_a_b: [], "project_x/y": [] });
-    expect((await post(board, `/api/projects/${encodeURIComponent("café")}/complete`)).body.project.name).toBe("café");
+  it("accepts names with digits, underscores and dashes", async () => {
+    const board = new FakeBoard({ project_a_b: [], "project_with-dash": [], project_9: [] });
     expect((await post(board, "/api/projects/a_b/complete")).body.project.name).toBe("a_b");
-    expect((await post(board, `/api/projects/${encodeURIComponent("x/y")}/complete`)).body.project.channel).toBe(
-      "project_x/y",
-    );
+    expect((await post(board, "/api/projects/with-dash/complete")).body.project.name).toBe("with-dash");
+    expect((await post(board, "/api/projects/9/complete")).body.project.name).toBe("9");
+  });
+
+  it.each([
+    ["unicode", encodeURIComponent("café")],
+    ["uppercase", "Alpha"],
+    ["a dot", "a.b"],
+    ["a space", "a%20b"],
+    ["a nested path", encodeURIComponent("nested/child")],
+    ["too odd", encodeURIComponent("../team")],
+  ])("a name with %s is 404 project_not_found and never reaches the board", async (_, raw) => {
+    const board = new FakeBoard({ "project_nested/child": [], project_alpha: [] });
+    let touched = false;
+    board.listChannels = async () => {
+      touched = true;
+      return [];
+    };
+    const { status, body } = await post(board, `/api/projects/${raw}/complete`);
+    expect(status).toBe(404);
+    expect(body.error.code).toBe("project_not_found");
+    expect(touched).toBe(false);
   });
 
   it("GET on an action path is 404 not_found", async () => {

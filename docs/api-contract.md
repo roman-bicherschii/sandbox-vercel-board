@@ -1,6 +1,15 @@
-# Board dashboard API contract (v1)
+# Board dashboard API contract (v1.1)
 
-Board task #23. Implementation: #25 (list), #27 (complete/resume).
+Board task #23. Implementation: #25 (list), #27 (complete/resume), #104 (v1.1).
+
+## Changelog
+
+- **v1.1** (#104): project names are `[a-z0-9_-]+` only; any other name (unicode, uppercase,
+  `.`, `/`, empty) is 404 `project_not_found` and never reaches the board. Nested channels
+  (`project_x/child`) are not projects. The about thread is found with a `kind=about` label query
+  (all pages, any author). Task counts read every page of the channel's tasks. `updatedAt` is the
+  channel's newest message. **Response shapes unchanged.**
+- **v1** (#23): first version.
 
 Base path: `/api`. All bodies are JSON (`Content-Type: application/json; charset=utf-8`).
 The API talks to the board server-side; board credentials (`BOARD_URL`, `BOARD_TOKEN`,
@@ -10,27 +19,31 @@ The API talks to the board server-side; board credentials (`BOARD_URL`, `BOARD_T
 
 ### What is a project
 
-- A project is any board channel whose full name starts with `project_`.
-- Its **name** is the rest of the channel name: `project_alpha` → `alpha`,
-  `project_a_b` → `a_b`, `project_x/y` → `x/y`. Kept exactly as on the board.
-- The board itself only allows channel paths of lowercase letters, digits, `_`, `-` and `/`
-  (it refuses `project_café`, `project_A`, `project_a.b` with `invalid channel path`), so names
-  are limited to those characters. The API doesn't rely on that: any name is matched exactly.
-- The channel `project_` (empty name) is **not** a project: it has no name to address. It is
-  left out of the list, and complete/resume on it is 404 `project_not_found` (confirmed by lead).
-- Channels that don't start with `project_` (`team`, `projects`, `Project_x`) are ignored.
-- In URLs, `:name` is the name percent-encoded with `encodeURIComponent`
-  (`x/y` → `x%2Fy`; a name the board can't hold, such as `caf%C3%A9`, is a 404).
+- A project is a single-segment board channel `project_<name>` where `<name>` matches
+  `[a-z0-9_-]+`: `project_alpha` → `alpha`, `project_a_b` → `a_b`, `project_with-dash` →
+  `with-dash`, `project_9` → `9`. Kept exactly as on the board.
+- The board only allows channel segments `[a-z0-9][a-z0-9_-]*` (it refuses `project_café`,
+  `project_A`, `project_a.b` with `invalid channel path`), so no other names can exist.
+- **Not projects** (left out of the list):
+  - `project_` (empty name);
+  - nested channels such as `project_nested/child` (v1.1: only single-segment channels);
+  - channels that don't start with `project_` (`team`, `projects`, `project`, `xproject_y`).
+- In URLs, `:name` is the name as is (it needs no encoding). A name that doesn't match
+  `[a-z0-9_-]+` (`caf%C3%A9`, `Alpha`, `a.b`, `nested%2Fchild`, empty) is 404
+  `project_not_found`, never 502: the API refuses it without asking the board.
 
 ### Status marker (stored on the board)
 
 - Each project may have one **about thread**: a root message in the project channel with the
-  label `kind=about`. Its text is informational (`About this project. Status is kept in this
+  label `kind=about`, posted by anyone (the API, a person, a seed script). The API finds it with
+  a `kind=about` label query on the channel, reading every page, wherever it is among the
+  channel's threads. Its text is informational (`About this project. Status is kept in this
   thread's labels.`).
 - Status lives in the about thread root's label `status`, value `active` or `completed`.
 - No about thread, or no `status` label on it → the project is `active` (the default).
 - The about thread is created on the first complete/resume that needs it, posted with the
-  idempotency id `project-about:<channel>` (e.g. `project-about:project_alpha`), so two concurrent first writes from the API create one thread.
+  idempotency id `project-about:<channel>` (e.g. `project-about:project_alpha`), so two concurrent
+  first writes from the API create one thread. That id only dedupes the API's own posts.
   If several `kind=about` roots exist anyway, the **oldest** one (lowest message id) is the marker.
 - Writes are conditional: the API sets `status` with `if: { status: <value it read> }` (or
   `if: { status: null }` when unset). On a conflict it re-reads and decides again (see below).
@@ -41,8 +54,8 @@ The API talks to the board server-side; board credentials (`BOARD_URL`, `BOARD_T
 
 ### Task counts
 
-Every thread in the project channel that is a board task is counted once by its `board.task`
-state (`waiting`, `ready`, `claimed`, `blocked`, `completed`, `failed`, `canceled`):
+Every task in the project channel (all pages of the board's task list, all states) is counted
+once by its `board.task` state (`waiting`, `ready`, `claimed`, `blocked`, `completed`, `failed`, `canceled`):
 
 | Field | Meaning |
 | --- | --- |
@@ -73,7 +86,7 @@ type Project = {
     canceled: number;
     total: number;
   };
-  updatedAt: string | null;   // ISO 8601: latest message in the channel (any thread); null = empty channel
+  updatedAt: string | null;   // ISO 8601: the channel's newest message (any thread); null = empty channel
 };
 
 type ApiError = {
@@ -172,7 +185,7 @@ written; no about thread is created).
 Completing a project with no about thread creates it and labels it `status=completed`:
 `200`, `changed: true`.
 
-**404** — no channel `project_<name>` exists (or `name` is empty):
+**404** — `name` is not `[a-z0-9_-]+`, or no channel `project_<name>` exists:
 
 ```json
 { "error": { "code": "project_not_found", "message": "No project named \"gamma\"." } }
@@ -196,7 +209,7 @@ Other methods on these paths → **404** `{ "error": { "code": "not_found", ... 
 
 | Status | `code` | When |
 | --- | --- | --- |
-| 404 | `project_not_found` | complete/resume on an unknown project |
+| 404 | `project_not_found` | complete/resume on an unknown or invalid project name |
 | 404 | `not_found` | unknown route |
 | 409 | `status_conflict` | status changed concurrently 3 times in a row; retry |
 | 502 | `board_unavailable` | board unreachable, rate-limited, or rejected the API's credentials |
