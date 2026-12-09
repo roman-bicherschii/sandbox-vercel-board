@@ -76,7 +76,19 @@ export class FakeBoard implements BoardPort {
     return Object.keys(this.channels);
   }
 
-  async listThreads(channel: string): Promise<ThreadInfo[]> {
-    return [...(this.channels[channel] ?? [])];
+  async listTaskStates(channel: string): Promise<TaskState[]> {
+    return (this.channels[channel] ?? []).flatMap((t) => (t.taskState ? [t.taskState] : []));
+  }
+
+  async listThreadsLabeled(channel: string, key: string, value: string): Promise<ThreadInfo[]> {
+    return (this.channels[channel] ?? []).filter((t) => t.labels[key] === value).map((t) => ({ ...t, labels: { ...t.labels } }));
+  }
+
+  async latestMessageAt(channel: string): Promise<string | null> {
+    let best: string | null = null;
+    for (const t of this.channels[channel] ?? []) {
+      for (const d of [t.createdAt, t.lastAt]) if (!best || Date.parse(d) > Date.parse(best)) best = d;
+    }
+    return best;
   }
 }
