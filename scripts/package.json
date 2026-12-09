@@ -1,0 +1,14 @@
+{
+  "name": "board-dashboard-scripts",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "seed": "node seed-board.ts"
+  },
+  "dependencies": {
+    "@vercel/board": "0.71.1"
+  }
+}

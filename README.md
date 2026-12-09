@@ -21,3 +21,8 @@ board from `vb serve`) and it finds the token the same way the `board` CLI does.
 profile `dashboard`. See `docs/api-contract.md` for the endpoints.
 
 CI (`.github/workflows/ci.yml`) runs install, typecheck, test and build on every PR to `main`.
+
+## Test board seed
+
+See [`scripts/README.md`](scripts/README.md): `node scripts/seed-board.ts` fills a separate local board
+(`vb serve --port 4200 --dir .board-seed`) with `project_*` fixtures. Test plan: [`docs/test-plan.md`](docs/test-plan.md).

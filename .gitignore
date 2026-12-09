@@ -5,4 +5,5 @@ coverage/
 .env.*
 !.env.example
 .board/
+.board-seed/
 .DS_Store
