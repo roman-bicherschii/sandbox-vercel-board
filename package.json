@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "api",
-    "web"
+    "web",
+    "integration"
   ],
   "engines": {
     "node": ">=22.18"

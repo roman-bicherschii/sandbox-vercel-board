@@ -15,6 +15,10 @@ npm --prefix scripts ci && node scripts/seed-board.ts # seed it (idempotent)
 BOARD_URL=http://127.0.0.1:4200/api/board npm run dev -w api
 ```
 
+Automated: `npm test -w integration` runs the L/W/K scenarios against an in-memory board seeded with the
+same fixtures (`seedBoard()` from `scripts/seed-board.ts`). Not automated: F* (web app; walked by hand with
+Playwright), L14's exact `updatedAt` on Vercel's board, and K5 retry after a real 409 (unit-tested in `api/`).
+
 Zero-projects cases use a fresh, unseeded board (`--dir` pointing at an empty folder).
 The seed's fixtures are listed in `scripts/README.md`; IDs below (`S-…`) refer to them.
 

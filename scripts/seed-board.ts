@@ -21,9 +21,9 @@
 import { pathToFileURL } from "node:url";
 import { board, BoardError } from "@vercel/board";
 
-type State = "waiting" | "ready" | "claimed" | "blocked" | "completed" | "failed" | "canceled";
-type SeedTask = { key: string; target: State; needs?: string };
-type SeedProject = {
+export type State = "waiting" | "ready" | "claimed" | "blocked" | "completed" | "failed" | "canceled";
+export type SeedTask = { key: string; target: State; needs?: string };
+export type SeedProject = {
   channel: string;
   note: string;
   emptyChannel?: boolean; // create the channel with no messages at all
@@ -177,15 +177,28 @@ async function main() {
   }
 
   console.log(`seeding ${url.href} as seed${args.dryRun ? " (dry run)" : ""}`);
-  for (const p of PROJECTS) {
-    console.log(`  ${p.channel.padEnd(24)} ${p.note}`);
-    if (args.dryRun) continue;
-    await seedProject(team, p);
-  }
+  await seedBoard(team, {
+    dryRun: args.dryRun,
+    onProject: (p) => console.log(`  ${p.channel.padEnd(24)} ${p.note}`),
+  });
   if (!args.dryRun) console.log("done");
 }
 
-type Team = ReturnType<ReturnType<typeof board>["as"]>;
+type Team = ReturnType<typeof board>;
+
+/**
+ * Writes the fixtures to a board handle, with none of the CLI's guards: the caller picks the board.
+ * Integration tests pass an in-memory `local()` board here.
+ */
+export async function seedBoard(
+  team: Team,
+  opts: { dryRun?: boolean; onProject?: (p: SeedProject) => void } = {},
+): Promise<void> {
+  for (const p of PROJECTS) {
+    opts.onProject?.(p);
+    if (!opts.dryRun) await seedProject(team, p);
+  }
+}
 
 async function seedProject(team: Team, p: SeedProject) {
   const ch = p.channel;
