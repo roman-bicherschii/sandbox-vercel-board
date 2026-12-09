@@ -17,3 +17,11 @@ npm run build          # build every workspace
 ```
 
 CI (`.github/workflows/ci.yml`) runs install, typecheck, test and build on every PR to `main`.
+
+### Web app
+
+```sh
+npm run dev -w api     # API on :3001
+npm run dev -w web     # web app on http://localhost:5173, proxies /api to :3001
+API_URL=http://localhost:4000 npm run dev -w web   # proxy /api somewhere else
+```
