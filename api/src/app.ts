@@ -16,6 +16,8 @@ export interface AppDeps {
   board?: BoardPort;
 }
 
+export const JSON_TYPE = "application/json; charset=utf-8";
+
 function errorBody(code: string, message: string) {
   return { error: { code, message } };
 }
@@ -25,6 +27,15 @@ export function createApp(deps: AppDeps = {}) {
   const boardPort = () => (port ??= createBoardPort());
 
   const app = new Hono();
+
+  // The contract promises `application/json; charset=utf-8` on every JSON response, errors included.
+  app.use("*", async (c, next) => {
+    await next();
+    const type = c.res.headers.get("Content-Type");
+    if (type && /^application\/json\s*(;|$)/i.test(type) && !/charset=/i.test(type)) {
+      c.res.headers.set("Content-Type", JSON_TYPE);
+    }
+  });
 
   app.get("/api/health", (c) => c.json({ ok: true }));
 
