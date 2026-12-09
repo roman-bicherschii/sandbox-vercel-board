@@ -20,7 +20,7 @@ The API reads the board server-side through `@vercel/board`: set `BOARD_URL` (e.
 board from `vb serve`) and it finds the token the same way the `board` CLI does. It writes as the
 profile `dashboard`. See `docs/api-contract.md` for the endpoints.
 
-CI (`.github/workflows/ci.yml`) runs install, typecheck, test and build on every PR to `main`.
+CI (`.github/workflows/ci.yml`) runs install, typecheck, test and build on every PR (any base, so stacked PRs too) and on pushes to `main`.
 
 ### Web app
 
