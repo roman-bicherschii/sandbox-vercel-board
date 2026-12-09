@@ -16,4 +16,8 @@ npm run typecheck      # tsc --noEmit in every workspace
 npm run build          # build every workspace
 ```
 
+The API reads the board server-side through `@vercel/board`: set `BOARD_URL` (e.g. the local
+board from `vb serve`) and it finds the token the same way the `board` CLI does. It writes as the
+profile `dashboard`. See `docs/api-contract.md` for the endpoints.
+
 CI (`.github/workflows/ci.yml`) runs install, typecheck, test and build on every PR to `main`.
