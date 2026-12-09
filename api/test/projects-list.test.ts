@@ -15,7 +15,13 @@ describe("projectName", () => {
   it.each([
     ["project_alpha", "alpha"],
     ["project_a_b", "a_b"],
-    ["project_café", "café"],
+    ["project_with-dash", "with-dash"],
+    ["project_9", "9"],
+    ["project__x", "_x"],
+    ["project_café", null],
+    ["project_A", null],
+    ["project_a.b", null],
+    ["project_nested/child", null],
     ["project_", null],
     ["projects", null],
     ["team", null],
@@ -41,6 +47,27 @@ describe("GET /api/projects", () => {
       new FakeBoard({ team: [], projects: [], project_: [], Project_x: [], project_alpha: [] }),
     );
     expect(body.projects.map((p: any) => p.channel)).toEqual(["project_alpha"]);
+  });
+
+  it("excludes nested channels (project_x/child) and their parent path", async () => {
+    const { body } = await get(new FakeBoard({ "project_nested/child": [task("ready")], project_alpha: [] }));
+    expect(body.projects.map((p: any) => p.channel)).toEqual(["project_alpha"]);
+  });
+
+  it("finds an about thread posted by anyone, past many other threads", async () => {
+    const many = Array.from({ length: 70 }, () => thread());
+    const { body } = await get(new FakeBoard({ project_many: [...many, about("completed")] }));
+    expect(body.projects[0].status).toBe("completed");
+  });
+
+  it("counts 60 tasks", async () => {
+    const tasks = [
+      ...Array.from({ length: 25 }, () => task("ready")),
+      ...Array.from({ length: 20 }, () => task("completed")),
+      ...Array.from({ length: 15 }, () => task("failed")),
+    ];
+    const { body } = await get(new FakeBoard({ project_many: tasks }));
+    expect(body.projects[0].taskCounts).toMatchObject({ open: 25, ready: 25, completed: 20, failed: 15, total: 60 });
   });
 
   it("an empty project is active with zero counts and null dates", async () => {
@@ -130,16 +157,14 @@ describe("GET /api/projects", () => {
   });
 
   it("sorts projects by name", async () => {
-    const { body } = await get(new FakeBoard({ project_zeta: [], project_alpha: [], project_a_b: [], "project_café": [] }));
-    expect(body.projects.map((p: any) => p.name)).toEqual(["a_b", "alpha", "café", "zeta"]);
+    const { body } = await get(new FakeBoard({ project_zeta: [], project_alpha: [], project_a_b: [], "project_a-b": [] }));
+    expect(body.projects.map((p: any) => p.name)).toEqual(["a-b", "a_b", "alpha", "zeta"]);
   });
 
   it("answers 502 board_unavailable when the board fails", async () => {
-    const failing: BoardPort = {
-      listChannels: async () => {
-        throw new BoardUnavailableError(new Error("ECONNREFUSED"));
-      },
-      listThreads: async () => [],
+    const failing = new FakeBoard();
+    failing.listChannels = async () => {
+      throw new BoardUnavailableError(new Error("ECONNREFUSED"));
     };
     const { status, body } = await get(failing);
     expect(status).toBe(502);
@@ -147,11 +172,9 @@ describe("GET /api/projects", () => {
   });
 
   it("answers 500 internal on an unexpected error, without leaking it", async () => {
-    const failing: BoardPort = {
-      listChannels: async () => {
-        throw new Error("secret-token-123");
-      },
-      listThreads: async () => [],
+    const failing = new FakeBoard();
+    failing.listChannels = async () => {
+      throw new Error("secret-token-123");
     };
     const res = await createApp({ board: failing }).request("/api/projects");
     expect(res.status).toBe(500);
