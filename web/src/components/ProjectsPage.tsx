@@ -34,6 +34,11 @@ export function ProjectsPage() {
   }, [attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  // After a move, the card remounts in the other section: focus its button again
+  // and announce where it went.
+  const [focusChannel, setFocusChannel] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const clearFocusRequest = useCallback(() => setFocusChannel(null), []);
 
   // On success the API returns the project's new state; replacing it moves the card
   // to the other section. On failure the error propagates to the card, which stays put.
@@ -53,11 +58,20 @@ export function ProjectsPage() {
           }
         : prev,
     );
+    if (updated.status !== project.status) {
+      setFocusChannel(updated.channel);
+      setAnnouncement(
+        `${updated.name} moved to ${updated.status === "completed" ? "Completed" : "Active"}`,
+      );
+    }
   }, []);
 
   return (
     <main className="page">
       <h1>Projects</h1>
+      <p aria-live="polite" className="visually-hidden" data-testid="announcer">
+        {announcement}
+      </p>
       {state.kind === "loading" && (
         <p role="status" className="muted">
           Loading projects…
@@ -81,12 +95,16 @@ export function ProjectsPage() {
             projects={state.projects.filter((p) => p.status === "active")}
             emptyText="No active projects."
             onToggleStatus={toggleStatus}
+            focusChannel={focusChannel}
+            onFocused={clearFocusRequest}
           />
           <ProjectSection
             title="Completed"
             projects={state.projects.filter((p) => p.status === "completed")}
             emptyText="No completed projects."
             onToggleStatus={toggleStatus}
+            focusChannel={focusChannel}
+            onFocused={clearFocusRequest}
           />
         </>
       )}

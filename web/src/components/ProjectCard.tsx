@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Project } from "../api/types";
 import { formatTimestamp, NO_DATE } from "../format";
 
@@ -6,13 +6,23 @@ type Props = {
   project: Project;
   /** Changes the project's status; rejects with an Error whose message is safe to show. */
   onToggleStatus: (project: Project) => Promise<void>;
+  /** Move keyboard focus to the action button (after the card moved sections). */
+  focusAction?: boolean;
+  onFocused?: () => void;
 };
 
-export function ProjectCard({ project, onToggleStatus }: Props) {
+export function ProjectCard({ project, onToggleStatus, focusAction = false, onFocused }: Props) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { taskCounts: c } = project;
   const isActive = project.status === "active";
+
+  useEffect(() => {
+    if (!focusAction) return;
+    buttonRef.current?.focus();
+    onFocused?.();
+  }, [focusAction, onFocused]);
 
   async function handleClick() {
     setPending(true);
@@ -60,7 +70,13 @@ export function ProjectCard({ project, onToggleStatus }: Props) {
         Status changed <Timestamp iso={project.statusChangedAt} />
       </p>
       <div className="card-actions">
-        <button type="button" onClick={handleClick} disabled={pending} aria-busy={pending}>
+        <button
+          ref={buttonRef}
+          type="button"
+          onClick={handleClick}
+          disabled={pending}
+          aria-busy={pending}
+        >
           {isActive ? "Mark complete" : "Resume"}
         </button>
         {error && (

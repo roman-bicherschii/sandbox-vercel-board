@@ -33,7 +33,12 @@ async function toApiError(res: Response): Promise<ApiError> {
   if (isApiErrorBody(body)) {
     return new ApiError(res.status, body.error.code, body.error.message);
   }
-  return new ApiError(res.status, "unknown", `Request failed (${res.status}).`);
+  // No contract error body: the API or the dev proxy in front of it is down or broken.
+  const message =
+    res.status >= 500
+      ? `Could not reach the API (${res.status}). Try again.`
+      : `Request failed (${res.status}).`;
+  return new ApiError(res.status, "unknown", message);
 }
 
 export async function fetchProjects(signal?: AbortSignal): Promise<ProjectsResponse> {
