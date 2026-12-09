@@ -15,6 +15,9 @@ export function ProjectCard({ project, onToggleStatus, focusAction = false, onFo
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Browsers drop focus from a button while it's disabled. After a failed action,
+  // give focus back to the action button, unless the user has moved it elsewhere.
+  const restoreFocusAfterError = useRef(false);
   const { taskCounts: c } = project;
   const isActive = project.status === "active";
 
@@ -24,6 +27,13 @@ export function ProjectCard({ project, onToggleStatus, focusAction = false, onFo
     onFocused?.();
   }, [focusAction, onFocused]);
 
+  useEffect(() => {
+    if (pending || !restoreFocusAfterError.current) return;
+    restoreFocusAfterError.current = false;
+    const active = document.activeElement;
+    if (active === null || active === document.body) buttonRef.current?.focus();
+  }, [pending]);
+
   async function handleClick() {
     setPending(true);
     setError(null);
@@ -31,6 +41,7 @@ export function ProjectCard({ project, onToggleStatus, focusAction = false, onFo
       await onToggleStatus(project);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      restoreFocusAfterError.current = true;
     } finally {
       setPending(false);
     }
