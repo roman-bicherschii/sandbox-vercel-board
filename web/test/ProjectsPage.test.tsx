@@ -59,7 +59,7 @@ describe("ProjectsPage", () => {
     expect(within(beta).getByText("Total").nextSibling).toHaveTextContent("5");
 
     const gamma = within(active).getByRole("listitem", { name: "gamma" });
-    expect(within(gamma).getByText("No activity yet")).toBeInTheDocument();
+    expect(within(gamma).getByText(/^Last update/)).toHaveTextContent("Last update —");
   });
 
   it("shows an empty message in a section with no projects", async () => {

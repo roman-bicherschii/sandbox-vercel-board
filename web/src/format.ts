@@ -3,10 +3,13 @@ const dateTime = new Intl.DateTimeFormat(undefined, {
   timeStyle: "short",
 });
 
-/** Formats an ISO 8601 timestamp for display; `null` means the channel has no messages. */
-export function formatUpdatedAt(iso: string | null): string {
-  if (iso === null) return "No activity yet";
+/** Shown for a missing or unparseable timestamp; never "Invalid Date" or 1970. */
+export const NO_DATE = "—";
+
+/** Formats an ISO 8601 timestamp for display. `null`, empty or invalid input gives "—". */
+export function formatTimestamp(iso: string | null | undefined): string {
+  if (!iso) return NO_DATE;
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Unknown";
+  if (Number.isNaN(date.getTime())) return NO_DATE;
   return dateTime.format(date);
 }

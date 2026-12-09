@@ -127,7 +127,7 @@ describe("Complete / Resume", () => {
 
     const card = within(active).getByRole("listitem", { name: "alpha" });
     await userEvent.click(within(card).getByRole("button", { name: "Mark complete" }));
-    expect(await within(card).findByRole("alert")).toHaveTextContent("status changed while saving");
+    expect(await within(card).findByRole("alert")).toHaveTextContent("Status changed while saving. Try again.");
 
     await userEvent.click(within(card).getByRole("button", { name: "Mark complete" }));
     const moved = await within(completed).findByRole("listitem", { name: "alpha" });

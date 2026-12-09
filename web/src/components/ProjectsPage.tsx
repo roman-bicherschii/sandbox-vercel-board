@@ -8,8 +8,12 @@ type State =
   | { kind: "error"; message: string }
   | { kind: "loaded"; projects: Project[] };
 
+export const STATUS_CONFLICT_MESSAGE = "Status changed while saving. Try again.";
+
 function errorMessage(err: unknown): string {
-  if (err instanceof ApiError) return err.message;
+  if (err instanceof ApiError) {
+    return err.code === "status_conflict" ? STATUS_CONFLICT_MESSAGE : err.message;
+  }
   return "Could not reach the API. Try again.";
 }
 
